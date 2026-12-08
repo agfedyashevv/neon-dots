@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Неоновые захваты</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&family=Exo+2:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #050816;
+      --bg-mid: #0b1024;
+      --glass: rgba(255, 255, 255, 0.06);
+      --glass-strong: rgba(255, 255, 255, 0.1);
+      --line: rgba(255, 255, 255, 0.12);
+      --text: #e8f1ff;
+      --muted: #8ea0c7;
+      --p1: #23f0ff;
+      --p1-deep: #00a8c6;
+      --p1-glow: rgba(35, 240, 255, 0.55);
+      --p2: #ff3db8;
+      --p2-deep: #c40078;
+      --p2-glow: rgba(255, 61, 184, 0.55);
+      --board-size: min(86vw, 520px);
+      --cell-gap: clamp(6px, 1.4vw, 10px);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Exo 2", system-ui, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 700px at 15% -10%, rgba(35, 240, 255, 0.18), transparent 60%),
+        radial-gradient(900px 600px at 110% 20%, rgba(255, 61, 184, 0.16), transparent 55%),
+        radial-gradient(700px 500px at 50% 120%, rgba(90, 70, 255, 0.18), transparent 60%),
+        linear-gradient(180deg, #050816 0%, #090d1d 45%, #050816 100%);
+      overflow-x: hidden;
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px 32px;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: radial-gradient(circle at center, black 35%, transparent 95%);
+      pointer-events: none;
+      opacity: 0.35;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
+      mix-blend-mode: soft-light;
+      opacity: 0.25;
+      pointer-events: none;
+    }
+
+    .app {
+      width: min(100%, 760px);
+      position: relative;
+      z-index: 1;
+      animation: rise 0.8s ease both;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(18px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: "Syncopate", sans-serif;
+      font-weight: 700;
+      font-size: clamp(1.35rem, 4.8vw, 2.4rem);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      line-height: 1.15;
+      background: linear-gradient(90deg, #eaffff 0%, var(--p1) 35%, #ffffff 50%, var(--p2) 70%, #ffeafb 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 30px rgba(120, 220, 255, 0.15);
+    }
+
+    .subtitle {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+      letter-spacing: 0.03em;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255,255,255,0.12);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+
+    .player {
+      display: grid;
+      gap: 4px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid transparent;
+      transition: all 0.3s ease;
+      min-width: 0;
+    }
+
+    .player.active.p1 {
+      border-color: rgba(35, 240, 255, 0.35);
+      background: linear-gradient(180deg, rgba(35,240,255,0.12), rgba(35,240,255,0.03));
+      box-shadow: inset 0 0 0 1px rgba(35,240,255,0.08), 0 0 24px rgba(35,240,255,0.08);
+    }
+
+    .player.active.p2 {
+      border-color: rgba(255, 61, 184, 0.35);
+      background: linear-gradient(180deg, rgba(255,61,184,0.12), rgba(255,61,184,0.03));
+      box-shadow: inset 0 0 0 1px rgba(255,61,184,0.08), 0 0 24px rgba(255,61,184,0.08);
+    }
+
+    .player.right { text-align: right; justify-items: end; }
+
+    .player-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      letter-spacing: 0.02em;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+    }
+    .dot.p1 { background: radial-gradient(circle at 35% 30%, #fff, var(--p1) 45%, var(--p1-deep)); box-shadow: 0 0 12px var(--p1-glow); }
+    .dot.p2 { background: radial-gradient(circle at 35% 30%, #fff, var(--p2) 45%, var(--p2-deep)); box-shadow: 0 0 12px var(--p2-glow); }
+
+    .score {
+      font-family: "Syncopate", sans-serif;
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 700;
+      line-height: 1;
+    }
+    .player.p1 .score { color: #bffcff; text-shadow: 0 0 18px rgba(35,240,255,0.35); }
+    .player.p2 .score { color: #ffd0ec; text-shadow: 0 0 18px rgba(255,61,184,0.35); }
+
+    .center-status {
+      text-align: center;
+      padding: 4px 8px;
+      min-width: 140px;
+    }
+
+    .turn-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .turn-value {
+      font-weight: 700;
+      font-size: 1rem;
+      min-height: 1.4em;
+      transition: color 0.3s ease, text-shadow 0.3s ease;
+    }
+    .turn-value.p1 { color: var(--p1); text-shadow: 0 0 14px rgba(35,240,255,0.35); }
+    .turn-value.p2 { color: var(--p2); text-shadow: 0 0 14px rgba(255,61,184,0.35); }
+    .turn-value.end { color: #fff; text-shadow: 0 0 16px rgba(255,255,255,0.25); }
+
+    .board-wrap {
+      padding: 16px;
+      display: grid;
+      justify-items: center;
+      gap: 14px;
+    }
+
+    .board {
+      width: var(--board-size);
+      height: var(--board-size);
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      grid-template-rows: repeat(6, 1fr);
+      gap: var(--cell-gap);
+      padding: 14px;
+      border-radius: 20px;
+      background:
+        linear-gradient(180deg, rgba(10, 18, 40, 0.9), rgba(7, 12, 28, 0.95));
+      border: 1px solid rgba(255,255,255,0.09);
+      box-shadow:
+        inset 0 0 0 1px rgba(255,255,255,0.03),
+        inset 0 30px 60px rgba(35,240,255,0.04),
+        inset 0 -30px 60px rgba(255,61,184,0.04),
+        0 18px 40px rgba(0,0,0,0.35);
+      position: relative;
+    }
+
+    .board::after {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.04);
+      pointer-events: none;
+    }
+
+    .cell {
+      position: relative;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+      cursor: pointer;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .cell:hover { border-color: rgba(255,255,255,0.18); }
+    .cell:active { transform: scale(0.97); }
+
+    .cell.valid::before {
+      content: "";
+      position: absolute;
+      width: 26%;
+      height: 26%;
+      border-radius: 50%;
+      opacity: 0.9;
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    .cell.valid.turn-1::before { background: var(--p1); box-shadow: 0 0 14px var(--p1-glow), 0 0 28px rgba(35,240,255,0.25); }
+    .cell.valid.turn-2::before { background: var(--p2); box-shadow: 0 0 14px var(--p2-glow), 0 0 28px rgba(255,61,184,0.25); }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(0.85); opacity: 0.55; }
+      50% { transform: scale(1.15); opacity: 1; }
+    }
+
+    .disc {
+      width: 72%;
+      height: 72%;
+      border-radius: 50%;
+      transform: scale(0);
+      opacity: 0;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+      position: relative;
+    }
+
+    .disc.show {
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    .disc.p1 {
+      background:
+        radial-gradient(circle at 35% 30%, rgba(255,255,255,0.95), rgba(255,255,255,0.15) 18%, transparent 19%),
+        radial-gradient(circle at 50% 55%, #8dfff8 0%, var(--p1) 38%, var(--p1-deep) 70%, #004e63 100%);
+      box-shadow:
+        0 0 0 1px rgba(255,255,255,0.25) inset,
+        0 0 18px rgba(35,240,255,0.5),
+        0 8px 18px rgba(0,0,0,0.35);
+    }
+
+    .disc.p2 {
+      background:
+        radial-gradient(circle at 35% 30%, rgba(255,255,255,0.95), rgba(255,255,255,0.15) 18%, transparent 19%),
+        radial-gradient(circle at 50% 55%, #ffc1e8 0%, var(--p2) 38%, var(--p2-deep) 70%, #5a0033 100%);
+      box-shadow:
+        0 0 0 1px rgba(255,255,255,0.25) inset,
+        0 0 18px rgba(255,61,184,0.5),
+        0 8px 18px rgba(0,0,0,0.35);
+    }
+
+    .disc.placed { animation: place 0.32s cubic-bezier(.2,.8,.2,1); }
+    .disc.flipped { animation: flip 0.5s cubic-bezier(.45,.05,.55,.95); }
+
+    @keyframes place {
+      0% { transform: scale(0.2); opacity: 0; }
+      70% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes flip {
+      0% { transform: scale(1) rotateY(0deg); filter: brightness(1); }
+      45% { transform: scale(0.82) rotateY(90deg); filter: brightness(1.6); }
+      55% { transform: scale(0.82) rotateY(90deg); filter: brightness(1.6); }
+      100% { transform: scale(1) rotateY(0deg); filter: brightness(1); }
+    }
+
+    .status-bar {
+      width: 100%;
+      min-height: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.98rem;
+      letter-spacing: 0.02em;
+      transition: color 0.3s ease;
+    }
+    .status-bar.highlight { color: #fff; }
+
+    .actions {
+      display: flex;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    .btn {
+      font-family: "Exo 2", sans-serif;
+      font-weight: 600;
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04));
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px;
+      padding: 10px 20px;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 8px 20px rgba(0,0,0,0.25);
+      transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+    .btn:hover {
+      border-color: rgba(255,255,255,0.3);
+      background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 10px 24px rgba(0,0,0,0.3);
+    }
+    .btn:active { transform: translateY(1px) scale(0.99); }
+
+    .footer-note {
+      text-align: center;
+      margin-top: 14px;
+      color: rgba(142,160,199,0.75);
+      font-size: 0.85rem;
+    }
+
+    /* ---------- экран выбора ---------- */
+    .menu {
+      padding: 24px 22px 20px;
+      text-align: center;
+      animation: rise 0.6s ease both;
+    }
+
+    .menu h2 {
+      margin: 0 0 6px;
+      font-family: "Syncopate", sans-serif;
+      font-size: clamp(1rem, 3vw, 1.3rem);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .menu-sub {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .modes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .mode-card {
+      position: relative;
+      display: grid;
+      justify-items: center;
+      gap: 8px;
+      padding: 20px 14px 18px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      color: var(--text);
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.25s ease, background 0.2s ease;
+    }
+
+    .mode-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255,255,255,0.26);
+    }
+
+    .mode-card[aria-pressed="true"] {
+      border-color: rgba(35,240,255,0.55);
+      background: linear-gradient(180deg, rgba(35,240,255,0.13), rgba(35,240,255,0.03));
+      box-shadow: 0 0 0 1px rgba(35,240,255,0.25), 0 0 30px rgba(35,240,255,0.16);
+    }
+
+    .mode-card b {
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+    }
+
+    .mode-card .hint {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.35;
+      max-width: 24ch;
+    }
+
+    .mode-icon {
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.04);
+      transition: color 0.2s ease, box-shadow 0.25s ease, border-color 0.2s ease;
+    }
+
+    .mode-icon svg {
+      width: 27px;
+      height: 27px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .mode-card[aria-pressed="true"] .mode-icon {
+      color: var(--p1);
+      border-color: rgba(35,240,255,0.45);
+      box-shadow: 0 0 18px rgba(35,240,255,0.22);
+    }
+
+    .difficulty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      transition: opacity 0.2s ease;
+    }
+
+    .difficulty .label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .difficulty.off {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .chips {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.03);
+    }
+
+    .chips button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .chips button[aria-pressed="true"] {
+      background: rgba(35,240,255,0.16);
+      color: #d8feff;
+      box-shadow: inset 0 0 0 1px rgba(35,240,255,0.35);
+    }
+
+    .start-btn {
+      padding: 12px 38px;
+      font-size: 1rem;
+      border-color: rgba(35,240,255,0.45);
+      background: linear-gradient(180deg, rgba(35,240,255,0.22), rgba(35,240,255,0.06));
+      box-shadow: 0 0 26px rgba(35,240,255,0.18), inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+
+    .menu-note {
+      margin: 16px auto 0;
+      max-width: 52ch;
+      color: rgba(142,160,199,0.8);
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
+    .game[hidden] { display: none; }
+
+    .board.thinking .cell { cursor: default; }
+    .board.thinking .cell:hover { border-color: rgba(255,255,255,0.08); }
+
+    @media (max-width: 560px) {
+      .modes { grid-template-columns: 1fr; }
+      .mode-card { grid-template-columns: auto 1fr; justify-items: start; text-align: left; gap: 4px 12px; padding: 16px; }
+      .mode-icon { grid-row: span 2; }
+      .mode-card .hint { max-width: none; }
+    }
+
+    @media (max-width: 560px) {
+      .hud {
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas:
+          "p1 p2"
+          "center center";
+      }
+      .player.p1 { grid-area: p1; }
+      .player.p2 { grid-area: p2; }
+      .center-status { grid-area: center; padding-top: 2px; }
+      .player.right { text-align: left; justify-items: start; }
+      .player.right .player-label { flex-direction: row-reverse; }
+      .board-wrap { padding: 12px; }
+      .board { padding: 10px; border-radius: 18px; }
+      .cell { border-radius: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>Неоновые захваты</h1>
+      <p class="subtitle">Дуэль на поле 6×6. Зажмите фишки соперника — и они перейдут на вашу сторону.</p>
+    </header>
+
+    <section class="panel menu" id="menu" aria-label="Выбор игры">
+      <h2>Выберите игру</h2>
+      <p class="menu-sub">Одна партия, два способа сыграть.</p>
+
+      <div class="modes" role="group" aria-label="Режим игры">
+        <button class="mode-card" type="button" data-mode="cpu" aria-pressed="true">
+          <span class="mode-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><circle cx="9" cy="13" r="1.3"/><circle cx="15" cy="13" r="1.3"/><path d="M12 7V4"/><path d="M9.5 4h5"/></svg>
+          </span>
+          <b>С компьютером</b>
+          <span class="hint">ИИ играет за розовых. Три уровня силы — ниже.</span>
+        </button>
+
+        <button class="mode-card" type="button" data-mode="duo" aria-pressed="false">
+          <span class="mode-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.7-3 2.8-4.5 5.5-4.5S13.8 16 14.5 19"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.7c2.5-.3 4.3 1.1 5 4"/></svg>
+          </span>
+          <b>Вдвоём</b>
+          <span class="hint">Два игрока за одним экраном.</span>
+        </button>
+      </div>
+
+      <div class="difficulty" id="difficulty">
+        <span class="label">Сила компьютера</span>
+        <div class="chips" role="group" aria-label="Сила компьютера">
+          <button type="button" data-level="easy" aria-pressed="false">Лёгкий</button>
+          <button type="button" data-level="normal" aria-pressed="true">Средний</button>
+          <button type="button" data-level="hard" aria-pressed="false">Сложный</button>
+        </div>
+      </div>
+
+      <div class="actions" style="margin-bottom:0">
+        <button class="btn start-btn" type="button" id="startBtn">Начать</button>
+      </div>
+
+      <p class="menu-note">Зажмите фишки соперника между своими — они переходят на вашу сторону. Если ходить некуда, ход передаётся автоматически. Побеждает тот, у кого фишек больше, когда ход не может сделать никто.</p>
+    </section>
+
+    <div class="game" id="game" hidden>
+    <section class="panel hud" aria-label="Счёт и ход">
+      <div class="player p1" id="player1Box">
+        <div class="player-label"><span class="dot p1"></span><span id="label1">Игрок 1</span></div>
+        <div class="score" id="score1">2</div>
+      </div>
+      <div class="center-status">
+        <div class="turn-label">Ход</div>
+        <div class="turn-value p1" id="turnValue">Игрок 1</div>
+      </div>
+      <div class="player p2 right" id="player2Box">
+        <div class="player-label"><span class="dot p2"></span><span id="label2">Игрок 2</span></div>
+        <div class="score" id="score2">2</div>
+      </div>
+    </section>
+
+    <section class="panel board-wrap">
+      <div class="board" id="board" aria-label="Игровое поле 6 на 6" role="grid"></div>
+      <div class="status-bar" id="statusBar">Ставьте фишку на подсвеченную точку, чтобы захватить линию соперника.</div>
+      <div class="actions" style="gap:10px;flex-wrap:wrap">
+        <button class="btn" id="menuBtn" type="button">Сменить режим</button>
+        <button class="btn" id="restartBtn" type="button">Новая игра</button>
+      </div>
+    </section>
+    </div>
+
+    <p class="footer-note">Ход передаётся автоматически, если идти некуда.</p>
+  </main>
+
+  <script>
+    (function () {
+      const SIZE = 6;
+      const EMPTY = 0, P1 = 1, P2 = 2;
+      const DIRECTIONS = [
+        [-1, -1], [-1, 0], [-1, 1],
+        [0, -1],           [0, 1],
+        [1, -1],  [1, 0],  [1, 1]
+      ];
+
+      let board = [];
+      let currentPlayer = P1;
+      let gameOver = false;
+      let cells = [];
+
+      const MODE_DUO = 'duo';
+      const MODE_CPU = 'cpu';
+      let mode = MODE_CPU;
+      let level = 'normal';
+      let cpuTimer = null;
+
+      const boardEl = document.getElementById('board');
+      const score1El = document.getElementById('score1');
+      const score2El = document.getElementById('score2');
+      const turnValueEl = document.getElementById('turnValue');
+      const statusBarEl = document.getElementById('statusBar');
+      const player1Box = document.getElementById('player1Box');
+      const player2Box = document.getElementById('player2Box');
+      const restartBtn = document.getElementById('restartBtn');
+      const menuEl = document.getElementById('menu');
+      const gameEl = document.getElementById('game');
+      const startBtn = document.getElementById('startBtn');
+      const menuBtn = document.getElementById('menuBtn');
+      const difficultyEl = document.getElementById('difficulty');
+      const modeCards = Array.from(document.querySelectorAll('.mode-card'));
+      const levelButtons = Array.from(document.querySelectorAll('[data-level]'));
+      const label1El = document.getElementById('label1');
+      const label2El = document.getElementById('label2');
+
+      function createEmptyBoard() {
+        return Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
+      }
+
+      function inBounds(r, c) {
+        return r >= 0 && r < SIZE && c >= 0 && c < SIZE;
+      }
+
+      function opponent(player) {
+        return player === P1 ? P2 : P1;
+      }
+
+      function getFlips(state, row, col, player) {
+        if (state[row][col] !== EMPTY) return [];
+        const opp = opponent(player);
+        const flips = [];
+        for (const [dr, dc] of DIRECTIONS) {
+          let r = row + dr;
+          let c = col + dc;
+          const line = [];
+          while (inBounds(r, c) && state[r][c] === opp) {
+            line.push([r, c]);
+            r += dr;
+            c += dc;
+          }
+          if (line.length > 0 && inBounds(r, c) && state[r][c] === player) {
+            flips.push(...line);
+          }
+        }
+        return flips;
+      }
+
+      function getValidMoves(state, player) {
+        const moves = new Map();
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            if (state[r][c] !== EMPTY) continue;
+            const flips = getFlips(state, r, c, player);
+            if (flips.length > 0) moves.set(r + ',' + c, flips);
+          }
+        }
+        return moves;
+      }
+
+      function countScores(state) {
+        let s1 = 0, s2 = 0;
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            if (state[r][c] === P1) s1++;
+            else if (state[r][c] === P2) s2++;
+          }
+        }
+        return { s1, s2 };
+      }
+
+      /* ---------- имена игроков ---------- */
+      function playerName(player) {
+        if (mode === MODE_CPU) return player === P1 ? 'Вы' : 'Компьютер';
+        return player === P1 ? 'Игрок 1' : 'Игрок 2';
+      }
+
+      function playerDative(player) {
+        if (mode === MODE_CPU) return player === P1 ? 'Вам' : 'Компьютеру';
+        return player === P1 ? 'Игроку 1' : 'Игроку 2';
+      }
+
+      /* ---------- компьютер ---------- */
+      const WEIGHTS = [
+        [ 100, -15,  10,  10, -15, 100],
+        [ -15, -30,   2,   2, -30, -15],
+        [  10,   2,   6,   6,   2,  10],
+        [  10,   2,   6,   6,   2,  10],
+        [ -15, -30,   2,   2, -30, -15],
+        [ 100, -15,  10,  10, -15, 100]
+      ];
+
+      function applyMove(state, row, col, player) {
+        const next = state.map(r => r.slice());
+        next[row][col] = player;
+        for (const [r, c] of getFlips(state, row, col, player)) next[r][c] = player;
+        return next;
+      }
+
+      // оценка позиции с точки зрения компьютера (P2)
+      function evaluate(state) {
+        let score = 0;
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            if (state[r][c] === P2) score += WEIGHTS[r][c];
+            else if (state[r][c] === P1) score -= WEIGHTS[r][c];
+          }
+        }
+        const m2 = getValidMoves(state, P2).size;
+        const m1 = getValidMoves(state, P1).size;
+        score += (m2 - m1) * 7;
+        const { s1, s2 } = countScores(state);
+        score += (s2 - s1) * 1.2;
+        return score;
+      }
+
+      function minimax(state, depth, alpha, beta, cpuToMove) {
+        const movesCpu = getValidMoves(state, P2);
+        const movesP1 = getValidMoves(state, P1);
+        if (movesCpu.size === 0 && movesP1.size === 0) {
+          const { s1, s2 } = countScores(state);
+          return (s2 - s1) * 1000;
+        }
+        if (depth === 0) return evaluate(state);
+
+        const moves = cpuToMove ? movesCpu : movesP1;
+        if (moves.size === 0) return minimax(state, depth - 1, alpha, beta, !cpuToMove);
+
+        let best = cpuToMove ? -Infinity : Infinity;
+        for (const key of moves.keys()) {
+          const [r, c] = key.split(',').map(Number);
+          const next = applyMove(state, r, c, cpuToMove ? P2 : P1);
+          const value = minimax(next, depth - 1, alpha, beta, !cpuToMove);
+          if (cpuToMove) {
+            if (value > best) best = value;
+            if (best > alpha) alpha = best;
+          } else {
+            if (value < best) best = value;
+            if (best < beta) beta = best;
+          }
+          if (beta <= alpha) break;
+        }
+        return best;
+      }
+
+      function chooseCpuMove(valid) {
+        const keys = Array.from(valid.keys());
+
+        if (level === 'easy') {
+          return keys[Math.floor(Math.random() * keys.length)];
+        }
+
+        if (level === 'normal') {
+          let best = -1;
+          let pool = [];
+          for (const key of keys) {
+            const n = valid.get(key).length;
+            if (n > best) { best = n; pool = [key]; }
+            else if (n === best) pool.push(key);
+          }
+          return pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        let bestScore = -Infinity;
+        let bestKey = keys[0];
+        for (const key of keys) {
+          const [r, c] = key.split(',').map(Number);
+          const next = applyMove(board, r, c, P2);
+          const value = minimax(next, 4, -Infinity, Infinity, false);
+          if (value > bestScore) { bestScore = value; bestKey = key; }
+        }
+        return bestKey;
+      }
+
+      function scheduleCpu() {
+        clearTimeout(cpuTimer);
+        if (mode !== MODE_CPU || gameOver || currentPlayer !== P2) return;
+        boardEl.classList.add('thinking');
+        setStatus('Компьютер думает…');
+        cpuTimer = window.setTimeout(() => {
+          boardEl.classList.remove('thinking');
+          if (gameOver || currentPlayer !== P2) return;
+          const valid = getValidMoves(board, P2);
+          if (valid.size === 0) { advanceTurn(); return; }
+          const [r, c] = chooseCpuMove(valid).split(',').map(Number);
+          doMove(r, c);
+        }, 900 + Math.random() * 700);
+      }
+
+      function initBoardUI() {
+        boardEl.innerHTML = '';
+        cells = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = 'cell';
+            cell.dataset.row = String(r);
+            cell.dataset.col = String(c);
+            cell.setAttribute('aria-label', `Клетка ${r + 1}, ${c + 1}`);
+            const disc = document.createElement('span');
+            disc.className = 'disc';
+            cell.appendChild(disc);
+            cell.addEventListener('click', () => handleMove(r, c));
+            boardEl.appendChild(cell);
+            cells[r][c] = { cell, disc };
+          }
+        }
+      }
+
+      function setStatus(text, highlight = false) {
+        statusBarEl.textContent = text;
+        statusBarEl.classList.toggle('highlight', highlight);
+      }
+
+      function updateHUD(validMoves) {
+        const { s1, s2 } = countScores(board);
+        score1El.textContent = String(s1);
+        score2El.textContent = String(s2);
+
+        player1Box.classList.toggle('active', !gameOver && currentPlayer === P1);
+        player2Box.classList.toggle('active', !gameOver && currentPlayer === P2);
+
+        turnValueEl.classList.remove('p1', 'p2', 'end');
+        if (gameOver) {
+          turnValueEl.classList.add('end');
+          if (s1 > s2) turnValueEl.textContent = mode === MODE_CPU ? 'Вы победили' : 'Победа 1';
+          else if (s2 > s1) turnValueEl.textContent = mode === MODE_CPU ? 'Компьютер' : 'Победа 2';
+          else turnValueEl.textContent = 'Ничья';
+        } else {
+          turnValueEl.classList.add(currentPlayer === P1 ? 'p1' : 'p2');
+          turnValueEl.textContent = playerName(currentPlayer);
+        }
+
+        // Valid move hints
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            const key = r + ',' + c;
+            const { cell } = cells[r][c];
+            const isValid = !gameOver && validMoves && validMoves.has(key);
+            cell.classList.toggle('valid', !!isValid);
+            cell.classList.toggle('turn-1', !!isValid && currentPlayer === P1);
+            cell.classList.toggle('turn-2', !!isValid && currentPlayer === P2);
+          }
+        }
+      }
+
+      function renderDisc(r, c, animateType) {
+        const value = board[r][c];
+        const { disc } = cells[r][c];
+        disc.classList.remove('p1', 'p2', 'show', 'placed', 'flipped');
+        // force reflow to restart animation when needed
+        void disc.offsetWidth;
+        if (value === EMPTY) return;
+        disc.classList.add(value === P1 ? 'p1' : 'p2', 'show');
+        if (animateType) disc.classList.add(animateType);
+      }
+
+      function renderAll(validMoves) {
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            renderDisc(r, c, null);
+          }
+        }
+        updateHUD(validMoves);
+      }
+
+      function endGame() {
+        gameOver = true;
+        const { s1, s2 } = countScores(board);
+        updateHUD(null);
+        if (s1 > s2) setStatus(mode === MODE_CPU
+          ? `Вы победили со счётом ${s1}:${s2}.`
+          : `Победа Игрока 1 со счётом ${s1}:${s2}.`, true);
+        else if (s2 > s1) setStatus(mode === MODE_CPU
+          ? `Компьютер победил со счётом ${s2}:${s1}.`
+          : `Победа Игрока 2 со счётом ${s2}:${s1}.`, true);
+        else setStatus(`Ничья ${s1}:${s2}. Отличная партия!`, true);
+      }
+
+      function advanceTurn() {
+        if (gameOver) return;
+        let valid = getValidMoves(board, currentPlayer);
+        if (valid.size > 0) {
+          updateHUD(valid);
+          if (mode === MODE_CPU) {
+            setStatus(currentPlayer === P1
+              ? 'Ваш ход. Захватите фишки компьютера.'
+              : 'Ход компьютера.');
+          } else {
+            setStatus(currentPlayer === P1
+              ? 'Ход Игрока 1. Захватите фишки соперника.'
+              : 'Ход Игрока 2. Захватите фишки соперника.');
+          }
+          if (mode === MODE_CPU && currentPlayer === P2) scheduleCpu();
+          return;
+        }
+
+        // current player must pass
+        const passer = currentPlayer;
+        currentPlayer = opponent(currentPlayer);
+        valid = getValidMoves(board, currentPlayer);
+        if (valid.size === 0) {
+          endGame();
+          return;
+        }
+        updateHUD(valid);
+        setStatus(playerDative(passer) + ' некуда ходить — ход переходит.', true);
+        if (mode === MODE_CPU && currentPlayer === P2) scheduleCpu();
+      }
+
+      function handleMove(row, col) {
+        if (gameOver) return;
+        if (mode === MODE_CPU && currentPlayer === P2) return;
+        doMove(row, col);
+      }
+
+      function doMove(row, col) {
+        if (gameOver) return;
+        if (board[row][col] !== EMPTY) return;
+        const flips = getFlips(board, row, col, currentPlayer);
+        if (flips.length === 0) return;
+
+        board[row][col] = currentPlayer;
+        renderDisc(row, col, 'placed');
+
+        for (const [r, c] of flips) {
+          board[r][c] = currentPlayer;
+          renderDisc(r, c, 'flipped');
+        }
+
+        currentPlayer = opponent(currentPlayer);
+        // Defer turn resolution so placement animation is visible
+        window.setTimeout(advanceTurn, 120);
+      }
+
+      function newGame() {
+        clearTimeout(cpuTimer);
+        boardEl.classList.remove('thinking');
+        board = createEmptyBoard();
+        // Standard Othello center for 6x6: (2,2),(3,3)=P2 and (2,3),(3,2)=P1
+        board[2][2] = P2; board[3][3] = P2;
+        board[2][3] = P1; board[3][2] = P1;
+        currentPlayer = P1;
+        gameOver = false;
+        setStatus(mode === MODE_CPU
+          ? 'Ваш ход. Ставьте фишку на подсвеченную точку.'
+          : 'Ход Игрока 1. Ставьте фишку на подсвеченную точку.');
+        renderAll(getValidMoves(board, currentPlayer));
+      }
+
+      /* ---------- экран выбора ---------- */
+      function selectMode(nextMode) {
+        mode = nextMode;
+        modeCards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.mode === mode)));
+        difficultyEl.classList.toggle('off', mode !== MODE_CPU);
+      }
+
+      function selectLevel(nextLevel) {
+        level = nextLevel;
+        levelButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.level === level)));
+      }
+
+      function showMenu() {
+        clearTimeout(cpuTimer);
+        boardEl.classList.remove('thinking');
+        gameOver = true;
+        gameEl.hidden = true;
+        menuEl.hidden = false;
+      }
+
+      function startGame() {
+        clearTimeout(cpuTimer);
+        boardEl.classList.remove('thinking');
+        menuEl.hidden = true;
+        gameEl.hidden = false;
+        label1El.textContent = mode === MODE_CPU ? 'Вы' : 'Игрок 1';
+        label2El.textContent = mode === MODE_CPU ? 'Компьютер' : 'Игрок 2';
+        newGame();
+      }
+
+      modeCards.forEach(card => card.addEventListener('click', () => selectMode(card.dataset.mode)));
+      levelButtons.forEach(btn => btn.addEventListener('click', () => selectLevel(btn.dataset.level)));
+      startBtn.addEventListener('click', startGame);
+      menuBtn.addEventListener('click', showMenu);
+      restartBtn.addEventListener('click', newGame);
+
+      initBoardUI();
+      selectMode(MODE_CPU);
+      selectLevel('normal');
+      newGame();
+      showMenu();
+    })();
+  </script>
+</body>
+</html>
